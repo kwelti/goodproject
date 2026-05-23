@@ -8,24 +8,13 @@ from aiogram.fsm.context import FSMContext # Імпорт FSMContext
 from aiogram.fsm.state import State, StatesGroup # Імпорт State та StatesGroup
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
+from routers.main_router import router
 
 TOKEN = "8373696022:AAH0SS1M-fM_fmI_GqC1THf2EQmer3nvIjw"
 
 bot = Bot(token="8373696022:AAH0SS1M-fM_fmI_GqC1THf2EQmer3nvIjw")
 dp = Dispatcher()
-router = Router()
 
-@router.message(F.text == "/start")
-async def cmd_start(message: types.Message):
-    start_keyboard =ReplyKeyboardMarkup(
-        keyboard =[
-            [KeyboardButton(text='Записатись на огляд'),KeyboardButton(text='Поглянути ціни')],
-            [KeyboardButton(text = 'Про нас'), KeyboardButton(text="Контакти")]
-        ],
-        resize_keyboard= True,
-        one_time_keyboard = False
-    )
-    await message.answer("Привіт! Оберіть потрібний пункт!", reply_markup = start_keyboard)
 @router.message(F.text =="Записатись на огляд")
 async def show_menu(message: types.Message):
     menu_options_keyboard = ReplyKeyboardMarkup(
@@ -37,6 +26,7 @@ async def show_menu(message: types.Message):
     )
     await message.answer('Оберіть відповідні параметри:', reply_markup=menu_options_keyboard)
 async def main():
+    dp.include_router(router)
     dp.include_router(router)
     await dp.start_polling(bot)
 
