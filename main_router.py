@@ -3,6 +3,7 @@ from aiogram.fsm.context import FSMContext # Імпорт FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram import Bot, Dispatcher,Router ,types, F
 from aiogram.filters import CommandStart
+from bd import days_hours
 
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 
@@ -29,18 +30,50 @@ async def cmd_start(message: types.Message):
     await message.answer("Привіт! Оберіть потрібний пункт!", reply_markup = start_keyboard)
 @router.message(F.text =="Записатись на огляд")
 async def reg(message: types.Message, state:FSMContext):
-    message.name
+    # message.name
+    await message.answer('Дякую! Тепер введіть час коли Вам було б зручно підійти')
     await state.set_state(RegistrationStates.time)
 
-    @router.message(RegistrationStates.date)
 
-    async def process_date(message: types.Message, state: FSMContext):
-        await state.update_data(date = message.text)
-        await message.answer('Дякую! Тепер введіть час коли Вам було б зручно підійти')
-        await state.set_state(RegistrationStates.time)
 
 @router.message(RegistrationStates.time)
 async def process_time(message: types.Message, state:FSMContext):
+
+    await state.set_state(RegistrationStates.time)
+
+    try:
+        date, time = message.text.split()
+    except ValueError:
+        await message.answer(
+            "Введіть дату і час у форматі:\n14.06 18:00"
+        )
+        return
+
+    month = date.split(".")[1]
+
+    if (
+            month in days_hours
+            and date in days_hours[month]
+            and time in days_hours[month][date]
+    ):
+        await message.answer(
+            "❌ Ця година зайнята, оберіть іншу годину"
+        )
+        return
+
+    if month not in days_hours:
+        days_hours[month] = {}
+
+    if date not in days_hours[month]:
+        days_hours[month][date] = []
+
+    days_hours[month][date].append(time)
+
+    await message.answer(
+        f"✅ Вас записано на {date} о {time}"
+    )
+
+
     await state.update_data(time=message.text)
     await message.answer('Чудово! Опишіть вашу проблему!')
     await state.set_state(RegistrationStates.problem)

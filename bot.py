@@ -8,7 +8,7 @@ from aiogram.fsm.context import FSMContext # Імпорт FSMContext
 from aiogram.fsm.state import State, StatesGroup # Імпорт State та StatesGroup
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
-from routers.main_router import router
+from main_router import router
 
 TOKEN = "8373696022:AAH0SS1M-fM_fmI_GqC1THf2EQmer3nvIjw"
 
@@ -26,7 +26,6 @@ async def show_menu(message: types.Message):
     )
     await message.answer('Оберіть відповідні параметри:', reply_markup=menu_options_keyboard)
 async def main():
-    dp.include_router(router)
     dp.include_router(router)
     await dp.start_polling(bot)
 
