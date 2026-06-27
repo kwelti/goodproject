@@ -1,14 +1,16 @@
-import asyncio
-from aiogram.fsm.context import FSMContext # Імпорт FSMContext
+from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram import Bot, Dispatcher,Router ,types, F
-from aiogram.filters import CommandStart
+from aiogram import Router, types, F
+from aiogram.types import ReplyKeyboardMarkup, KeyboardButton
 from bd import days_hours
-
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemove
 
 
 router = Router()
+
+cancel_kb = ReplyKeyboardMarkup(
+    keyboard=[[KeyboardButton(text="Скасувати")]],
+    resize_keyboard=True
+)
 
 
 class RegistrationStates(StatesGroup):
@@ -18,7 +20,8 @@ class RegistrationStates(StatesGroup):
 
 
 @router.message(F.text == "/start")
-async def cmd_start(message: types.Message):
+async def cmd_start(message: types.Message, state: FSMContext):
+    await state.clear()
     start_keyboard =ReplyKeyboardMarkup(
         keyboard =[
             [KeyboardButton(text='Записатись на огляд'),KeyboardButton(text='Поглянути ціни')],
@@ -30,26 +33,43 @@ async def cmd_start(message: types.Message):
     await message.answer("Привіт! Оберіть потрібний пункт!", reply_markup = start_keyboard)
 @router.message(F.text =="Записатись на огляд")
 async def reg(message: types.Message, state:FSMContext):
-    # message.name
-    await message.answer('Дякую! Тепер введіть час коли Вам було б зручно підійти')
+    await message.answer('Дякую! Тепер введіть час коли Вам було б зручно підійти', reply_markup=cancel_kb)
     await state.set_state(RegistrationStates.time)
 
 
+
+@router.message(RegistrationStates.time, F.text == "Скасувати")
+@router.message(RegistrationStates.problem, F.text == "Скасувати")
+async def cancel(message: types.Message, state: FSMContext):
+    await state.clear()
+    start_keyboard = ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text='Записатись на огляд'), KeyboardButton(text='Поглянути ціни')],
+            [KeyboardButton(text='Про нас'), KeyboardButton(text="Контакти")]
+        ],
+        resize_keyboard=True
+    )
+    await message.answer("Реєстрацію скасовано.", reply_markup=start_keyboard)
 
 @router.message(RegistrationStates.time)
 async def process_time(message: types.Message, state:FSMContext):
-
-    await state.set_state(RegistrationStates.time)
-
     try:
         date, time = message.text.split()
     except ValueError:
         await message.answer(
-            "Введіть дату і час у форматі:\n14.06 18:00"
+            "Введіть дату і час у форматі:\n14.06 18:00", reply_markup=cancel_kb
         )
         return
 
+    if not (date.count(".") == 1):
+        await message.answer("Невірний формат дати. Використовуйте ДД.ММ (наприклад: 14.06 18:00)", reply_markup=cancel_kb)
+        return
+
     month = date.split(".")[1]
+
+    if not (month.isdigit() and 1 <= int(month) <= 12):
+        await message.answer("Невірний формат дати. Використовуйте ДД.ММ (наприклад: 14.06 18:00)", reply_markup=cancel_kb)
+        return
 
     if (
             month in days_hours
@@ -57,7 +77,7 @@ async def process_time(message: types.Message, state:FSMContext):
             and time in days_hours[month][date]
     ):
         await message.answer(
-            "❌ Ця година зайнята, оберіть іншу годину"
+            "❌ Ця година зайнята, оберіть іншу годину", reply_markup=cancel_kb
         )
         return
 
@@ -74,8 +94,8 @@ async def process_time(message: types.Message, state:FSMContext):
     )
 
 
-    await state.update_data(time=message.text)
-    await message.answer('Чудово! Опишіть вашу проблему!')
+    await state.update_data(date=date, time=time)
+    await message.answer('Чудово! Опишіть вашу проблему!', reply_markup=cancel_kb)
     await state.set_state(RegistrationStates.problem)
 @router.message(RegistrationStates.problem)
 async def process_problem(message: types.Message, state:FSMContext):
@@ -85,7 +105,7 @@ async def process_problem(message: types.Message, state:FSMContext):
             f"Реєстрація завершена! Ваші дані:\n"
             f"Дата: {user_data.get('date')}\n"
             f"Час: {user_data.get('time')}\n"
-            f"Проблема: {user_data.get('problem')}"
+            f"Проблема: {user_data.get('problem')}\n"
             f"Чекаємо Вас з нетерпінням!"
     )
     await state.clear()
